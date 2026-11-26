@@ -5,4 +5,5 @@ module.exports = {
   setupFiles: ['dotenv/config'],
   testTimeout: 20000,
   silent: true,
+  testPathIgnorePatterns: ['/node_modules/', '/__tests__/helpers.ts'],
 };
