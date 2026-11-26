@@ -1,6 +1,7 @@
 import express, { type Express, type NextFunction, type Request, type Response } from 'express';
 import cors from 'cors';
 import { authRouter } from './routes/auth';
+import { usersRouter } from './routes/users';
 
 export function createApp(): Express {
   const app = express();
@@ -11,6 +12,7 @@ export function createApp(): Express {
 
   app.get('/api/health', (_req, res) => res.json({ ok: true }));
   app.use('/api/auth', authRouter);
+  app.use('/api/users', usersRouter);
 
   app.use((_req, res) => res.status(404).json({ error: 'Endpoint tidak ditemukan' }));
 
