@@ -15,12 +15,14 @@ export function registerSocketHandlers(io: Server): void {
   io.on('connection', async (socket) => {
     const userId = socket.data.userId as string;
 
+    // Handler dipasang SEBELUM await apa pun. Kalau dipasang setelah `await`,
+    // client yang langsung mengirim pesan tepat saat 'connect' kehilangan event.
+    registerChatHandlers(io, socket);
+    registerCallHandlers(io, socket);
+
     await joinUserRooms(socket, userId);
     addSocket(userId, socket.id);
     socket.broadcast.emit('presence', { userId, online: true });
-
-    registerChatHandlers(io, socket);
-    registerCallHandlers(io, socket);
 
     socket.on('disconnect', async () => {
       const wentOffline = removeSocket(userId, socket.id);
