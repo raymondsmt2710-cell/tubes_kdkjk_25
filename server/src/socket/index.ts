@@ -3,6 +3,7 @@ import { prisma } from '../prisma';
 import { addSocket, removeSocket } from './presence';
 import { authenticateHandshake, joinUserRooms, registerChatHandlers } from './chat';
 import { registerCallHandlers } from './calls';
+import { registerGroupCallHandlers } from './groupcall';
 
 export function registerSocketHandlers(io: Server): void {
   io.use((socket, next) => {
@@ -19,6 +20,7 @@ export function registerSocketHandlers(io: Server): void {
     // client yang langsung mengirim pesan tepat saat 'connect' kehilangan event.
     registerChatHandlers(io, socket);
     registerCallHandlers(io, socket);
+    registerGroupCallHandlers(io, socket);
 
     await joinUserRooms(socket, userId);
     addSocket(userId, socket.id);
