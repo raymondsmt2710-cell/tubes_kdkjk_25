@@ -3,6 +3,7 @@ import cors from 'cors';
 import { authRouter } from './routes/auth';
 import { usersRouter } from './routes/users';
 import { conversationsRouter } from './routes/conversations';
+import { messagesRouter } from './routes/messages';
 
 export function createApp(): Express {
   const app = express();
@@ -15,6 +16,7 @@ export function createApp(): Express {
   app.use('/api/auth', authRouter);
   app.use('/api/users', usersRouter);
   app.use('/api/conversations', conversationsRouter);
+  app.use('/api/conversations/:id/messages', messagesRouter);
 
   app.use((_req, res) => res.status(404).json({ error: 'Endpoint tidak ditemukan' }));
 

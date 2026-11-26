@@ -21,14 +21,24 @@ export interface TestUser {
   user: { id: string; username: string; email: string };
 }
 
-/** Daftarkan lalu login satu user uji. */
+/** Daftarkan lalu login satu user uji. Melempar error bila salah satu langkah gagal. */
 export async function registerUser(
   app: Express,
   username: string,
   email: string,
   password: string
 ): Promise<TestUser> {
-  await request(app).post('/api/auth/register').send({ username, email, password });
+  const register = await request(app).post('/api/auth/register').send({ username, email, password });
+  if (register.status !== 201) {
+    throw new Error(
+      `registerUser gagal untuk ${username}: ${register.status} ${JSON.stringify(register.body)}`
+    );
+  }
   const login = await request(app).post('/api/auth/login').send({ email, password });
+  if (login.status !== 200) {
+    throw new Error(
+      `login gagal untuk ${username}: ${login.status} ${JSON.stringify(login.body)}`
+    );
+  }
   return { token: login.body.token, user: login.body.user };
 }
