@@ -1,0 +1,79 @@
+// Artefak arsitektur: skema resmi sesuai PDF. Belum diuji jalan (tidak ada PostgreSQL di mesin ini).
+//
+// Cara memakai:
+//   1. docker compose up -d postgres
+//   2. set DATABASE_URL="postgresql://postgres:secret@localhost:5432/chatapp"
+//   3. npx prisma migrate dev --schema prisma/schema.postgres.prisma
+//
+// Letakkan file ini sebagai prisma/schema.prisma untuk memakainya sebagai skema utama.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(uuid())
+  username  String   @unique
+  email     String   @unique
+  password  String
+  avatarUrl String?
+  lastSeen  DateTime?
+  members   ConversationMember[]
+  messages  Message[]
+  createdAt DateTime @default(now())
+}
+
+enum ConvType {
+  PRIVATE
+  GROUP
+}
+
+model Conversation {
+  id        String   @id @default(uuid())
+  type      ConvType
+  name      String? // hanya untuk grup
+  members   ConversationMember[]
+  messages  Message[]
+  calls     Call[]
+  createdAt DateTime @default(now())
+}
+
+model ConversationMember {
+  userId         String
+  conversationId String
+  role           String   @default("member") // admin | member
+  lastReadAt     DateTime?
+  user           User         @relation(fields: [userId], references: [id])
+  conversation   Conversation @relation(fields: [conversationId], references: [id])
+
+  @@id([userId, conversationId])
+}
+
+model Message {
+  id             String   @id @default(uuid())
+  conversationId String
+  senderId       String
+  type           String   @default("text") // text | image | file | audio
+  content        String
+  createdAt      DateTime @default(now())
+  conversation   Conversation @relation(fields: [conversationId], references: [id])
+  sender         User         @relation(fields: [senderId], references: [id])
+
+  @@index([conversationId, createdAt])
+}
+
+model Call {
+  id             String    @id @default(uuid())
+  conversationId String
+  callerId       String
+  media          String // audio | video
+  status         String // ringing | ongoing | ended | missed
+  startedAt      DateTime  @default(now())
+  endedAt        DateTime?
+  conversation   Conversation @relation(fields: [conversationId], references: [id])
+}

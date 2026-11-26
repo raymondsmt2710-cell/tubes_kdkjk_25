@@ -1,0 +1,12 @@
+﻿node.exe : PASS src/__tests__/smoke.test.ts (5.213 s)
+At line:1 char:1
++ & "C:\Program Files\nodejs/node.exe" "C:\Program Files\nodejs/node_mo ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (PASS src/__test...st.ts (5.213 s):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+
+Test Suites: 1 passed, 1 total
+Tests:       2 passed, 2 total
+Snapshots:   0 total
+Time:        6.14 s

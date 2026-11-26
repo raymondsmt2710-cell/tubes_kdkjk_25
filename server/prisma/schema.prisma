@@ -1,0 +1,81 @@
+// Skema Prisma untuk pengembangan lokal (SQLite).
+//
+// Sumber: Tutorial Langkah 2 — "Desain Database".
+//
+// Dua perbedaan dari skema PDF, dan hanya dua:
+//   1. provider = "sqlite"  (PDF memakai PostgreSQL; lihat schema.postgres.prisma)
+//   2. seluruh `enum` menjadi `String`, karena SQLite tidak mendukung enum Prisma.
+//      Nilai yang sah divalidasi di lapisan aplikasi (Zod):
+//        Conversation.type        -> 'PRIVATE' | 'GROUP'
+//        ConversationMember.role  -> 'admin' | 'member'
+//        Message.type             -> 'text' | 'image' | 'file' | 'audio' | 'system'
+//        Call.media               -> 'audio' | 'video'
+//        Call.status              -> 'ringing' | 'ongoing' | 'ended' | 'missed'
+//
+// Nama model, nama field, relasi, @@id, dan @@index tidak diubah dari PDF.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String    @id @default(uuid())
+  username  String    @unique
+  email     String    @unique
+  password  String
+  avatarUrl String?
+  lastSeen  DateTime?
+  members   ConversationMember[]
+  messages  Message[]
+  createdAt DateTime  @default(now())
+}
+
+model Conversation {
+  id        String    @id @default(uuid())
+  type      String    // 'PRIVATE' | 'GROUP'
+  name      String?   // hanya untuk grup
+  members   ConversationMember[]
+  messages  Message[]
+  calls     Call[]
+  createdAt DateTime  @default(now())
+}
+
+model ConversationMember {
+  userId         String
+  conversationId String
+  role           String    @default("member") // 'admin' | 'member'
+  lastReadAt     DateTime?
+  user           User         @relation(fields: [userId], references: [id])
+  conversation   Conversation @relation(fields: [conversationId], references: [id])
+
+  @@id([userId, conversationId])
+}
+
+model Message {
+  id             String   @id @default(uuid())
+  conversationId String
+  senderId       String
+  type           String   @default("text") // 'text' | 'image' | 'file' | 'audio' | 'system'
+  content        String
+  createdAt      DateTime @default(now())
+  conversation   Conversation @relation(fields: [conversationId], references: [id])
+  sender         User         @relation(fields: [senderId], references: [id])
+
+  @@index([conversationId, createdAt])
+}
+
+model Call {
+  id             String    @id @default(uuid())
+  conversationId String
+  callerId       String
+  media          String    // 'audio' | 'video'
+  status         String    // 'ringing' | 'ongoing' | 'ended' | 'missed'
+  startedAt      DateTime  @default(now())
+  endedAt        DateTime?
+  conversation   Conversation @relation(fields: [conversationId], references: [id])
+}

@@ -1,0 +1,37 @@
+# Artefak arsitektur — OPSIONAL.
+#
+# File ini tidak dipakai untuk demo. Demo berjalan tanpa Docker:
+#   SQLite  (bukan PostgreSQL)  -> server/prisma/schema.prisma
+#   presence in-memory (bukan Redis)
+#   mesh P2P (bukan LiveKit) atau LiveKit Cloud lewat .env
+#
+# Gunakan file ini bila ingin menjalankan stack sesuai tutorial PDF
+# (PostgreSQL + Redis + LiveKit self-host di mesin yang punya Docker),
+# lalu tukar prisma/schema.prisma dengan prisma/schema.postgres.prisma.
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_PASSWORD: secret
+      POSTGRES_DB: chatapp
+    ports:
+      - '5432:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7
+    ports:
+      - '6379:6379'
+
+  livekit:
+    image: livekit/livekit-server
+    command: --dev --bind 0.0.0.0
+    ports:
+      - '7880:7880'
+      - '7881:7881'
+      - '7882:7882/udp'
+
+volumes:
+  pgdata:
