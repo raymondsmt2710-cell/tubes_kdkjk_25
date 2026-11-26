@@ -2,6 +2,7 @@ import type { Server } from 'socket.io';
 import { prisma } from '../prisma';
 import { addSocket, removeSocket } from './presence';
 import { authenticateHandshake, joinUserRooms, registerChatHandlers } from './chat';
+import { registerCallHandlers } from './calls';
 
 export function registerSocketHandlers(io: Server): void {
   io.use((socket, next) => {
@@ -19,6 +20,7 @@ export function registerSocketHandlers(io: Server): void {
     socket.broadcast.emit('presence', { userId, online: true });
 
     registerChatHandlers(io, socket);
+    registerCallHandlers(io, socket);
 
     socket.on('disconnect', async () => {
       const wentOffline = removeSocket(userId, socket.id);

@@ -5,6 +5,7 @@ import { usersRouter } from './routes/users';
 import { conversationsRouter } from './routes/conversations';
 import { messagesRouter } from './routes/messages';
 import { uploadRouter } from './routes/upload';
+import { callsRouter } from './routes/calls';
 
 export function createApp(): Express {
   const app = express();
@@ -19,6 +20,7 @@ export function createApp(): Express {
   app.use('/api/conversations', conversationsRouter);
   app.use('/api/conversations/:id/messages', messagesRouter);
   app.use('/api/upload', uploadRouter);
+  app.use('/api/calls', callsRouter);
 
   app.use((_req, res) => res.status(404).json({ error: 'Endpoint tidak ditemukan' }));
 
