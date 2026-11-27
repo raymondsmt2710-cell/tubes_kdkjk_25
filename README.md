@@ -70,6 +70,34 @@ Demo dilakukan di **satu komputer**, dua browser/tab berbeda (satu jendela norma
 
 > Izin kamera/mikrofon hanya muncul di `localhost` atau HTTPS. Demo lewat alamat IP dari HP **tidak didukung**.
 
+## Status verifikasi
+
+Diuji pada Node 26 / Windows 11, dari **clone bersih** (`git archive`, tanpa `node_modules`, `.env`, atau database).
+
+| Yang diperiksa | Cara | Hasil |
+|---|---|---|
+| `npm install` → `npm run setup` → `npm run dev` tanpa langkah manual | clone bersih | ✅ server `:4000` + client `:5173` menyala |
+| Suite test server | `npm test` (3× berturut-turut) | ✅ 52/52 lulus, 9 suite |
+| Data demo tidak terhapus oleh test | seed lalu `npm test` lalu hitung user | ✅ 3 user (`ani`, `budi`, `citra`) tetap ada |
+| Chat realtime (typing, kirim, ack, dibaca) | 2 client Socket.IO nyata | ✅ 4/4 |
+| Panggilan pribadi (invite/accept/signal/end) | 2 client Socket.IO nyata | ✅ 4/4 |
+| Panggilan grup mesh (start/join/signal/leave) | 2 client Socket.IO nyata | ✅ 4/4 |
+| Riwayat panggilan (arah, media, durasi, akhir panggilan) | REST setelah panggilan | ✅ 2/2 |
+| Upload + penyajian file + proxy | PNG 70 byte | ✅ HTTP 201, lalu 200 di `:4000` dan `:5173` |
+| Login akun seed, daftar percakapan, pencarian user | REST | ✅ |
+
+Total pemeriksaan end-to-end otomatis: **14/14 lulus**.
+
+**Belum terverifikasi otomatis** (butuh kamera/mikrofon dan interaksi manusia):
+
+- Negosiasi WebRTC sungguhan (`getUserMedia`, `RTCPeerConnection`, pertukaran video) sampai gambar muncul di kedua tab. Yang sudah terbukti otomatis hanya jalur sinyalnya.
+- Tampilan visual tiap layar, indikator mengetik, dan centang biru di UI.
+- Panggilan grup lewat **LiveKit SFU** dengan kredensial asli (lihat bagian berikut).
+- Panggilan dengan 3+ peserta mesh.
+
+Langkah 1–7 di bagian "Cara mendemokan" adalah daftar yang perlu dijalankan manual sekali sebelum menyerahkan tugas.
+
+
 ## Mengaktifkan LiveKit (opsional)
 
 Panggilan grup bisa memakai **mesh P2P** (bawaan, tanpa akun) atau **LiveKit SFU** (sesuai PDF Langkah 6, lebih hemat bandwidth untuk 4+ peserta).
@@ -144,6 +172,8 @@ npm test
 Mencakup: auth (register/login/me, duplikat, token tidak sah), pencarian user, pembuatan percakapan pribadi & grup, izin admin, riwayat pesan dengan pagination, upload (termasuk batas 25 MB), Socket.IO (kirim pesan, anggota bukan peserta ditolak, tipe pesan tidak sah ditolak, typing, read receipt, presence), sinyal panggilan pribadi (invite/accept/reject/signal/end, tak terjawab → `missed` setelah 30 detik), dan panggilan grup (token LiveKit, `groupcall:start/join/signal/leave`).
 
 WebRTC tidak diuji otomatis karena butuh kamera/mikrofon nyata — diuji manual lewat langkah demo di atas.
+
+Test memakai database terpisah (`server/prisma/test.db`) yang dibuat otomatis oleh `jest.global-setup.ts`, sehingga **menjalankan test tidak pernah menghapus data demo** di `dev.db`.
 
 ## Batasan yang diketahui
 
