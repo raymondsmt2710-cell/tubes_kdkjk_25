@@ -14,7 +14,7 @@ Chat realtime, telepon & video call pribadi (WebRTC P2P), dan panggilan grup (Li
 | Cari user, mulai chat pribadi (idempoten) | ✅ |
 | Chat pribadi & grup realtime (Socket.IO) | ✅ |
 | Indikator "sedang mengetik" | ✅ |
-| Status pesan: mengirim → terkirim → dibaca | ✅ |
+| Status pesan: mengirim → terkirim → dibaca | ✅ (centang "dibaca" hanya di chat pribadi; di grup server belum melaporkan siapa yang membaca) |
 | Kirim gambar & dokumen (maks 25 MB) | ✅ |
 | Buat grup, info grup, tambah anggota (admin) | ✅ |
 | Telepon & video call pribadi (WebRTC P2P) | ✅ |
@@ -77,22 +77,24 @@ Diuji pada Node 26 / Windows 11, dari **clone bersih** (`git archive`, tanpa `no
 | Yang diperiksa | Cara | Hasil |
 |---|---|---|
 | `npm install` → `npm run setup` → `npm run dev` tanpa langkah manual | clone bersih | ✅ server `:4000` + client `:5173` menyala |
-| Suite test server | `npm test` (3× berturut-turut) | ✅ 52/52 lulus, 9 suite |
+| Suite test server | `npm test` (2× berturut-turut) | ✅ 58/58 lulus, 9 suite |
 | Data demo tidak terhapus oleh test | seed lalu `npm test` lalu hitung user | ✅ 3 user (`ani`, `budi`, `citra`) tetap ada |
 | Chat realtime (typing, kirim, ack, dibaca) | 2 client Socket.IO nyata | ✅ 4/4 |
 | Panggilan pribadi (invite/accept/signal/end) | 2 client Socket.IO nyata | ✅ 4/4 |
+| Penelepon membatalkan sebelum dijawab | 2 client Socket.IO nyata | ✅ berakhir `ended`, bukan `missed` |
 | Panggilan grup mesh (start/join/signal/leave) | 2 client Socket.IO nyata | ✅ 4/4 |
+| Menutup tab saat panggilan grup berjalan | tab ditutup tanpa `groupcall:leave` | ✅ peserta lain diberi tahu, panggilan berakhir |
 | Riwayat panggilan (arah, media, durasi, akhir panggilan) | REST setelah panggilan | ✅ 2/2 |
 | Upload + penyajian file + proxy | PNG 70 byte | ✅ HTTP 201, lalu 200 di `:4000` dan `:5173` |
 | Login akun seed, daftar percakapan, pencarian user | REST | ✅ |
 
-Total pemeriksaan end-to-end otomatis: **14/14 lulus**.
+Total pemeriksaan end-to-end otomatis: **15/15 lulus**.
 
 **Belum terverifikasi otomatis** (butuh kamera/mikrofon dan interaksi manusia):
 
 - Negosiasi WebRTC sungguhan (`getUserMedia`, `RTCPeerConnection`, pertukaran video) sampai gambar muncul di kedua tab. Yang sudah terbukti otomatis hanya jalur sinyalnya.
 - Tampilan visual tiap layar, indikator mengetik, dan centang biru di UI.
-- Panggilan grup lewat **LiveKit SFU** dengan kredensial asli (lihat bagian berikut).
+- Panggilan grup lewat **LiveKit SFU** dengan kredensial asli. Kode jalur LiveKit sudah lengkap (memetakan track per `participant.identity`, mendengarkan `ParticipantDisconnected` dan `ActiveSpeakersChanged`), tetapi **belum pernah dijalankan terhadap server LiveKit sungguhan** karena tidak ada kredensial di mesin ini.
 - Panggilan dengan 3+ peserta mesh.
 
 Langkah 1–7 di bagian "Cara mendemokan" adalah daftar yang perlu dijalankan manual sekali sebelum menyerahkan tugas.
@@ -186,6 +188,9 @@ Test memakai database terpisah (`server/prisma/test.db`) yang dibuat otomatis ol
 - **File upload disimpan di `server/uploads/`**, bukan S3.
 - **`schema.postgres.prisma` belum diuji jalan** (tidak ada PostgreSQL di mesin pengembangan).
 - Peta jalan pengembangan lanjutan (≈190 fitur, F1–F4) pada PDF **belum dikerjakan**.
+- **Centang "dibaca" di grup tidak ditampilkan.** Server hanya mengirim `message:read { conversationId, userId }` tanpa menghitung pembaca per pesan, jadi menampilkan ✓✓ biru di grup akan berbohong. Chat pribadi menampilkan ✓✓ biru.
+- **Panggilan grup LiveKit belum diuji terhadap server sungguhan.** Jalur kode lengkap, tetapi hanya jalur mesh yang sudah diverifikasi jalan.
+- **Pesan bisa "menggantung" di status "mengirim"** bila koneksi putus tepat setelah server menyimpan pesan; tidak ada timeout ack yang mengubahnya menjadi "gagal".
 
 ## Struktur repo
 
