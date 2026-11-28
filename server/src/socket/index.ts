@@ -3,7 +3,7 @@ import { prisma } from '../prisma';
 import { addSocket, removeSocket } from './presence';
 import { authenticateHandshake, joinUserRooms, registerChatHandlers } from './chat';
 import { registerCallHandlers } from './calls';
-import { registerGroupCallHandlers } from './groupcall';
+import { registerGroupCallHandlers, leaveAllGroupCalls } from './groupcall';
 
 export function registerSocketHandlers(io: Server): void {
   io.use((socket, next) => {
@@ -27,6 +27,13 @@ export function registerSocketHandlers(io: Server): void {
     socket.broadcast.emit('presence', { userId, online: true });
 
     socket.on('disconnect', async () => {
+      // Peserta yang menutup tab harus keluar dari panggilan grup, bukan hanya dari presence.
+      try {
+        await leaveAllGroupCalls(io, socket, userId);
+      } catch (err) {
+        console.error('gagal keluar dari panggilan grup saat disconnect', err);
+      }
+
       const wentOffline = removeSocket(userId, socket.id);
       if (wentOffline) {
         try {

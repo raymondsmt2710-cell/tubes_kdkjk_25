@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
+import { useAuth } from '../store/auth';
 import { useCall } from '../store/call';
 import { useChat } from '../store/chat';
 import { Avatar } from '../components/Avatar';
@@ -47,7 +48,8 @@ export function CallsScreen() {
     const conv = conversations.find((c) => c.id === row.conversationId);
     if (!conv) return;
     if (conv.type === 'PRIVATE') {
-      const other = conv.members.find((m) => m.username === row.displayName || m.id !== conv.members[0].id);
+      const me = useAuth.getState().user?.id;
+      const other = conv.members.find((m) => m.id !== me);
       if (other) void startCall(other.id, conv.id, row.media);
     } else {
       void useCall.getState().startGroupCall(conv.id, row.media);

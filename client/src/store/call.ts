@@ -60,7 +60,12 @@ interface CallState {
   toggleMic: () => void;
   toggleCam: () => void;
   startGroupCall: (conversationId: string, media: CallMedia) => Promise<void>;
-  joinGroupCall: (incoming: { callId: string; conversationId: string; media: CallMedia }) => Promise<void>;
+  joinGroupCall: (incoming: {
+    callId: string;
+    conversationId: string;
+    media: CallMedia;
+    stream?: MediaStream;
+  }) => Promise<void>;
   leaveGroupCall: () => void;
   reset: () => void;
 }
@@ -107,8 +112,13 @@ export const useCall = create<CallState>((set, get) => {
     startCall: async (peerId, conversationId, media) => {
       const socket = getSocket();
       if (!socket) return;
+
+      // Jangan pernah meninggalkan panggilan sebelumnya berjalan diam-diam:
+      // stream lamanya tidak lagi direferensikan, jadi mic/kamera tetap menyala.
+      if (get().call) get().hangup();
+      if (get().groupCall) get().leaveGroupCall();
+
       set({ error: null });
-      socket.emit('call:invite', { toUserId: peerId, conversationId, media });
       set({
         call: {
           callId: '',
@@ -120,6 +130,21 @@ export const useCall = create<CallState>((set, get) => {
           connected: false,
         },
       });
+
+      socket.emit(
+        'call:invite',
+        { toUserId: peerId, conversationId, media },
+        (ack: { callId?: string; error?: string }) => {
+          const current = get().call;
+          // Abaikan ack untuk panggilan yang sudah dibatalkan/diganti.
+          if (!current || current.peerId !== peerId) return;
+          if (ack?.callId) {
+            set({ call: { ...current, callId: ack.callId } });
+          } else {
+            set({ call: null, error: 'Panggilan gagal dimulai' });
+          }
+        }
+      );
     },
 
     accept: async () => {
@@ -181,20 +206,29 @@ export const useCall = create<CallState>((set, get) => {
     startGroupCall: async (conversationId, media) => {
       const socket = getSocket();
       if (!socket) return;
+
+      if (get().call) get().hangup();
+      if (get().groupCall) get().leaveGroupCall();
       set({ error: null });
+
       try {
         const { mode } = await api.get<{ mode: 'livekit' | 'mesh' }>('/calls/config');
-        socket.emit('groupcall:start', { conversationId, media });
-        await get().joinGroupCall({ callId: '', conversationId, media });
-        set((state) => ({
-          groupCall: state.groupCall ? { ...state.groupCall, mode } : null,
-        }));
+
+        // Minta izin kamera/mikrofon lebih dulu: kalau ditolak, jangan pernah
+        // mengumumkan panggilan ke seluruh grup.
+        const stream = await getLocalStream(media);
+        set({ localStream: stream });
+
+        socket.emit('groupcall:start', { conversationId, media, mode });
+        await get().joinGroupCall({ callId: '', conversationId, media, stream });
       } catch (err) {
-        set({ error: (err as Error).message });
+        set({ error: `Tidak bisa memakai kamera/mikrofon: ${(err as Error).message}` });
+        stopStream(get().localStream);
+        set({ localStream: null, groupCall: null });
       }
     },
 
-    joinGroupCall: async ({ callId, conversationId, media }) => {
+    joinGroupCall: async ({ callId, conversationId, media, stream: provided }) => {
       const socket = getSocket();
       const me = useAuth.getState().user;
       if (!socket || !me) return;
@@ -213,11 +247,12 @@ export const useCall = create<CallState>((set, get) => {
       const { mode } = await api.get<{ mode: 'livekit' | 'mesh' }>('/calls/config');
 
       try {
-        const stream = await getLocalStream(media);
+        const stream = provided ?? (await getLocalStream(media));
+        stopStream(get().localStream);
         set({ localStream: stream });
 
         if (mode === 'livekit') {
-          await joinWithLiveKit(conversationId, media, stream, set);
+          await joinWithLiveKit(conversationId, media, set);
         } else {
           const conversation = useChat.getState().conversations.find((c) => c.id === conversationId);
           const names: Record<string, string> = {};
@@ -285,7 +320,6 @@ export const useCall = create<CallState>((set, get) => {
 async function joinWithLiveKit(
   conversationId: string,
   media: CallMedia,
-  stream: MediaStream,
   set: (partial: Partial<CallState> | ((s: CallState) => Partial<CallState>)) => void
 ): Promise<void> {
   const { token, url } = await api.post<{ token: string; url: string }>(`/calls/${conversationId}/token`);
@@ -294,33 +328,107 @@ async function joinWithLiveKit(
   const room = new Room({ adaptiveStream: true, dynacast: true });
   livekitRoom = room as unknown as typeof livekitRoom;
 
-  room.on(RoomEvent.TrackSubscribed, (track) => {
-    const el = (track as { attach: () => HTMLMediaElement }).attach();
-    const streamAttached = (el as HTMLMediaElement & { srcObject?: MediaStream }).srcObject;
-    if (streamAttached) {
-      set((state) =>
-        state.groupCall
-          ? {
-              groupCall: {
-                ...state.groupCall,
-                participants: state.groupCall.participants.map((p) =>
-                  p.stream ? p : { ...p, stream: streamAttached as MediaStream }
-                ),
-              },
-            }
-          : {}
-      );
-    }
+  interface RemoteParticipant {
+    identity: string;
+    name?: string;
+  }
+
+  /** Tambah/ganti satu track remote ke tile peserta yang benar (berdasarkan identity). */
+  function upsertRemoteTrack(participant: RemoteParticipant, mediaStreamTrack: MediaStreamTrack): void {
+    const userId = participant.identity;
+    set((state) => {
+      if (!state.groupCall) return {};
+      const existing = state.groupCall.participants.find((p) => p.userId === userId);
+
+      if (!existing) {
+        const stream = new MediaStream([mediaStreamTrack]);
+        return {
+          groupCall: {
+            ...state.groupCall,
+            participants: [
+              ...state.groupCall.participants,
+              { userId, name: participant.name || userId.slice(0, 6), stream },
+            ],
+          },
+        };
+      }
+
+      const stream = existing.stream ?? new MediaStream();
+      // Hindari track ganda bila event yang sama datang dua kali.
+      if (!stream.getTracks().some((t) => t.id === mediaStreamTrack.id)) {
+        stream.addTrack(mediaStreamTrack);
+      }
+      return {
+        groupCall: {
+          ...state.groupCall,
+          participants: state.groupCall.participants.map((p) =>
+            p.userId === userId ? { ...p, stream } : p
+          ),
+        },
+      };
+    });
+  }
+
+  room.on(RoomEvent.TrackSubscribed, (track, _pub, participant) => {
+    upsertRemoteTrack(participant as unknown as RemoteParticipant, track.mediaStreamTrack);
+  });
+
+  room.on(RoomEvent.ParticipantDisconnected, (participant) => {
+    const userId = (participant as unknown as RemoteParticipant).identity;
+    set((state) =>
+      state.groupCall
+        ? {
+            groupCall: {
+              ...state.groupCall,
+              participants: state.groupCall.participants.filter((p) => p.userId !== userId),
+            },
+          }
+        : {}
+    );
+  });
+
+  room.on(RoomEvent.ActiveSpeakersChanged, (speakers) => {
+    const speakingIds = new Set(
+      (speakers as unknown as RemoteParticipant[]).map((s) => s.identity)
+    );
+    set((state) =>
+      state.groupCall
+        ? {
+            groupCall: {
+              ...state.groupCall,
+              participants: state.groupCall.participants.map((p) => ({
+                ...p,
+                speaking: speakingIds.has(p.userId),
+              })),
+            },
+          }
+        : {}
+    );
   });
 
   await room.connect(url, token);
   await room.localParticipant.setMicrophoneEnabled(true);
   await room.localParticipant.setCameraEnabled(media === 'video');
 
+  // Daftarkan peserta yang sudah ada di room sebelum kita bergabung.
+  const remote = (room as unknown as { remoteParticipants: Map<string, RemoteParticipant> })
+    .remoteParticipants;
+  if (remote) {
+    set((state) => {
+      if (!state.groupCall) return {};
+      const known = new Set(state.groupCall.participants.map((p) => p.userId));
+      const added = Array.from(remote.values())
+        .filter((p) => !known.has(p.identity))
+        .map((p) => ({ userId: p.identity, name: p.name || p.identity.slice(0, 6) }));
+      return added.length > 0
+        ? { groupCall: { ...state.groupCall, participants: [...state.groupCall.participants, ...added] } }
+        : {};
+    });
+  }
+
   set((state) =>
     state.groupCall ? { groupCall: { ...state.groupCall, joined: true, mode: 'livekit' } } : {}
   );
-  void stream;
 }
 
 type Setter = (partial: Partial<CallState> | ((s: CallState) => Partial<CallState>)) => void;
@@ -333,6 +441,7 @@ async function startCallerPeer(
 ): Promise<void> {
   try {
     const stream = await getLocalStream(call.media);
+    stopStream(get().localStream); // lepaskan stream lama agar mic/kamera lama padam
     set({ localStream: stream });
 
     peer = createPeer(stream, {
@@ -359,9 +468,11 @@ async function startCalleePeer(
   socket: Socket,
   call: ActiveCall,
   sdp: RTCSessionDescriptionInit,
-  set: Setter
+  set: Setter,
+  get: () => CallState
 ): Promise<void> {
   const stream = await getLocalStream(call.media);
+  stopStream(get().localStream); // lepaskan stream lama agar mic/kamera lama padam
   set({ localStream: stream });
 
   peer = createPeer(stream, {
@@ -415,7 +526,7 @@ function attachCallListeners(socket: Socket, set: Setter, get: () => CallState):
     try {
       if (payload.data.sdp) {
         if (payload.data.sdp.type === 'offer' && call.role === 'callee' && !peer) {
-          await startCalleePeer(socket, call, payload.data.sdp, set);
+          await startCalleePeer(socket, call, payload.data.sdp, set, get);
         } else if (peer) {
           await peer.pc.setRemoteDescription(payload.data.sdp);
         }

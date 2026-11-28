@@ -58,7 +58,7 @@ model Message {
   id             String   @id @default(uuid())
   conversationId String
   senderId       String
-  type           String   @default("text") // text | image | file | audio
+  type           String   @default("text") // text | image | file | audio | system
   content        String
   createdAt      DateTime @default(now())
   conversation   Conversation @relation(fields: [conversationId], references: [id])

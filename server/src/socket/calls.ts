@@ -46,15 +46,18 @@ async function finishCall(callId: string, status: 'ended' | 'missed'): Promise<v
 export function registerCallHandlers(io: Server, socket: Socket): void {
   const userId = socket.data.userId as string;
 
-  socket.on('call:invite', async (raw: unknown) => {
+  socket.on('call:invite', async (raw: unknown, ack?: (payload: { callId?: string; error?: string }) => void) => {
     const parsed = inviteSchema.safeParse(raw);
-    if (!parsed.success) return;
+    if (!parsed.success) return ack?.({ error: 'invalid' });
     const { toUserId, conversationId, media } = parsed.data;
 
     try {
       const call = await prisma.call.create({
         data: { conversationId, callerId: userId, media, status: 'ringing' },
       });
+
+      // Penelepon butuh callId untuk bisa membatalkan panggilan sebelum dijawab.
+      ack?.({ callId: call.id });
 
       io.to(`user:${toUserId}`).emit('call:incoming', {
         callId: call.id,
@@ -78,6 +81,7 @@ export function registerCallHandlers(io: Server, socket: Socket): void {
       ringTimers.set(call.id, timer);
     } catch (err) {
       console.error('call:invite gagal', err);
+      ack?.({ error: 'failed' });
     }
   });
 

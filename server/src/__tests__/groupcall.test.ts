@@ -16,6 +16,7 @@ const app = createTestApp();
 let server: TestServer;
 let sockA: ClientSocket;
 let sockB: ClientSocket;
+let sockC: ClientSocket;
 let tokenA: string;
 let tokenB: string;
 let convId: string;
@@ -29,6 +30,7 @@ beforeAll(async () => {
 afterAll(async () => {
   sockA?.close();
   sockB?.close();
+  sockC?.close();
   await server.close();
   await prisma.$disconnect();
 });
@@ -36,11 +38,13 @@ afterAll(async () => {
 beforeEach(async () => {
   sockA?.close();
   sockB?.close();
+  sockC?.close();
   await resetDb();
   resetGroupCalls();
 
   const a = await registerUser(app, 'grpa', 'grpa@example.com', 'rahasia123');
   const b = await registerUser(app, 'grpb', 'grpb@example.com', 'rahasia123');
+  const c = await registerUser(app, 'grpe', 'grpe@example.com', 'rahasia123');
   tokenA = a.token;
   tokenB = b.token;
   userA = a.user;
@@ -48,11 +52,12 @@ beforeEach(async () => {
 
   const group = await request(app).post('/api/conversations/group')
     .set('Authorization', `Bearer ${a.token}`)
-    .send({ name: 'Grup Panggilan', memberIds: [b.user.id] });
+    .send({ name: 'Grup Panggilan', memberIds: [b.user.id, c.user.id] });
   convId = group.body.id;
 
   sockA = await connectClient(server.port, a.token);
   sockB = await connectClient(server.port, b.token);
+  sockC = await connectClient(server.port, c.token);
   await flush(100);
 });
 
@@ -113,6 +118,11 @@ test('groupcall:signal relays between participants', async () => {
   sockA.emit('groupcall:start', { conversationId: convId, media: 'audio' });
   const { callId } = await started;
 
+  sockA.emit('groupcall:join', { callId, conversationId: convId });
+  await flush(150);
+  sockB.emit('groupcall:join', { callId, conversationId: convId });
+  await flush(150);
+
   const signal = waitForEvent<{ fromUserId: string; data: { sdp: { type: string } } }>(
     sockB,
     'groupcall:signal'
@@ -153,6 +163,76 @@ test('groupcall:leave removes the peer and ends the call when nobody is left', a
   const call = await prisma.call.findUnique({ where: { id: callId } });
   expect(call?.status).toBe('ended');
   expect(call?.endedAt).toBeTruthy();
+});
+
+test('groupcall:signal from someone who never joined is not relayed', async () => {
+  const started = waitForEvent<{ callId: string }>(sockB, 'groupcall:incoming');
+  sockA.emit('groupcall:start', { conversationId: convId, media: 'audio' });
+  const { callId } = await started;
+
+  sockA.emit('groupcall:join', { callId, conversationId: convId });
+  await flush(150);
+
+  const received: unknown[] = [];
+  sockB.on('groupcall:signal', (p) => received.push(p));
+  // C tidak pernah join, B juga belum join: relay harus ditolak.
+  sockC.emit('groupcall:signal', { callId, toUserId: userB.id, data: { sdp: { type: 'offer' } } });
+  await flush(250);
+
+  expect(received).toEqual([]);
+});
+
+test('a participant who closes the socket is removed from the group call', async () => {
+  const started = waitForEvent<{ callId: string }>(sockB, 'groupcall:incoming');
+  sockA.emit('groupcall:start', { conversationId: convId, media: 'audio' });
+  const { callId } = await started;
+
+  sockA.emit('groupcall:join', { callId, conversationId: convId });
+  await flush(150);
+  sockB.emit('groupcall:join', { callId, conversationId: convId });
+  await flush(150);
+
+  const left = waitForEvent<{ userId: string }>(sockB, 'groupcall:peer_left');
+  sockA.close(); // seperti menutup tab: tidak mengirim groupcall:leave
+
+  expect((await left).userId).toBe(userA.id);
+});
+
+test('closing the last socket ends the group call instead of leaving it ongoing', async () => {
+  const started = waitForEvent<{ callId: string }>(sockB, 'groupcall:incoming');
+  sockA.emit('groupcall:start', { conversationId: convId, media: 'audio' });
+  const { callId } = await started;
+
+  sockA.emit('groupcall:join', { callId, conversationId: convId });
+  await flush(150);
+
+  sockA.close();
+  await flush(500);
+
+  const call = await prisma.call.findUnique({ where: { id: callId } });
+  expect(call?.status).toBe('ended');
+  expect(call?.endedAt).toBeTruthy();
+});
+
+test('a LiveKit group call is not ended by a participant leaving', async () => {
+  const started = waitForEvent<{ callId: string }>(sockB, 'groupcall:incoming');
+  sockA.emit('groupcall:start', { conversationId: convId, media: 'video', mode: 'livekit' });
+  const { callId } = await started;
+
+  // Peserta kedua keluar duluan: server tidak boleh menutup Call LiveKit,
+  // karena server tidak tahu siapa saja yang masih ada di room SFU.
+  sockB.emit('groupcall:leave', { callId });
+  await flush(300);
+
+  const stillRunning = await prisma.call.findUnique({ where: { id: callId } });
+  expect(stillRunning?.status).toBe('ongoing');
+
+  // Pembuat panggilan yang keluar mengakhirinya.
+  sockA.emit('groupcall:leave', { callId });
+  await flush(300);
+
+  const call = await prisma.call.findUnique({ where: { id: callId } });
+  expect(call?.status).toBe('ended');
 });
 
 test('groupcall:start is refused for a conversation you are not in', async () => {

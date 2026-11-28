@@ -18,8 +18,5 @@
   },
   "devDependencies": {
     "concurrently": "^9.1.2"
-  },
-  "dependencies": {
-    "multer": "^2.5.0"
   }
 }

@@ -6,10 +6,12 @@ import { api, mediaUrl } from '../lib/api';
 import { formatDay, formatTime } from '../lib/format';
 import { GroupInfoScreen } from './GroupInfoScreen';
 
-function Ticks({ status }: { status: MessageStatus }) {
+function Ticks({ status, isGroup }: { status: MessageStatus; isGroup?: boolean }) {
   if (status === 'sending') return <span className="ticks" title="Mengirim">🕘</span>;
   if (status === 'failed') return <span className="ticks failed" title="Gagal terkirim">⚠</span>;
-  if (status === 'read') return <span className="ticks read" title="Dibaca">✓✓</span>;
+  // Di grup, server belum melaporkan siapa saja yang sudah membaca, jadi centang
+  // biru "dibaca" hanya ditampilkan untuk chat pribadi agar tidak berbohong.
+  if (status === 'read' && !isGroup) return <span className="ticks read" title="Dibaca">✓✓</span>;
   return <span className="ticks" title="Terkirim">✓</span>;
 }
 
@@ -25,6 +27,7 @@ export function ChatRoomScreen() {
     sendTyping,
     loadMore,
     startPrivate,
+    error: storeError,
   } = useChat();
 
   const [draft, setDraft] = useState('');
@@ -171,10 +174,9 @@ export function ChatRoomScreen() {
         )}
       </div>
 
-      {error && <p className="form-error pad">{error}</p>}
+      {(error ?? storeError) && <p className="form-error pad">{error ?? storeError}</p>}
 
-      <form className="composer" onSubmit={submit}>
-        <button
+      <form className="composer" onSubmit={submit}>        <button
           type="button"
           className="icon-btn"
           title="Lampirkan file"
@@ -254,7 +256,7 @@ function renderMessages(list: ChatMessage[], myId: string, conversation: { type:
           )}
           <span className="bubble-meta">
             {formatTime(msg.createdAt)}
-            {mine && <Ticks status={msg.status} />}
+            {mine && <Ticks status={msg.status} isGroup={conversation.type === 'GROUP'} />}
           </span>
         </div>
       </div>

@@ -75,6 +75,31 @@ test('call:invite creates a ringing Call and notifies the callee', async () => {
   expect(call?.callerId).toBe(userA.id);
 });
 
+test('call:invite answers the caller with the callId so the caller can cancel', async () => {
+  const ack = await new Promise<{ callId?: string }>((resolve) =>
+    sockA.emit('call:invite', { toUserId: userB.id, conversationId: convId, media: 'audio' }, resolve)
+  );
+  expect(ack.callId).toBeTruthy();
+
+  const call = await prisma.call.findUnique({ where: { id: ack.callId! } });
+  expect(call?.status).toBe('ringing');
+});
+
+test('caller who cancels before the callee answers ends the call as ended, never missed', async () => {
+  const ack = await new Promise<{ callId?: string }>((resolve) =>
+    sockA.emit('call:invite', { toUserId: userB.id, conversationId: convId, media: 'audio' }, resolve)
+  );
+  const callId = ack.callId!;
+
+  const endedForCallee = waitForEvent<{ callId: string }>(sockB, 'call:ended');
+  sockA.emit('call:end', { callId, toUserId: userB.id });
+
+  expect((await endedForCallee).callId).toBe(callId);
+  const call = await prisma.call.findUnique({ where: { id: callId } });
+  expect(call?.status).toBe('ended');
+  expect(call?.endedAt).toBeTruthy();
+});
+
 test('call:accept moves the call to ongoing and tells the caller', async () => {
   const callId = await inviteCall();
   const accepted = waitForEvent<{ callId: string }>(sockA, 'call:accepted');
