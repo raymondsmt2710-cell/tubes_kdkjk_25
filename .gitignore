@@ -12,3 +12,4 @@ _pdf_text.txt
 *.tsbuildinfo
 _*.txt
 _*.log
+_*.js
