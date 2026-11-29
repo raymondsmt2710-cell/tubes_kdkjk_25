@@ -10,3 +10,5 @@ coverage/
 .superpowers/
 _pdf_text.txt
 *.tsbuildinfo
+_*.txt
+_*.log
