@@ -104,7 +104,10 @@ export function registerCallHandlers(io: Server, socket: Socket): void {
     if (!parsed.success) return;
     const { callId, toUserId } = parsed.data;
 
-    await finishCall(callId, 'ended');
+    // Panggilan yang ditolak dicatat 'missed' agar riwayat menampilkan
+    // "Tak terjawab", bukan seolah-olah panggilan berlangsung.
+    const current = await prisma.call.findUnique({ where: { id: callId } });
+    await finishCall(callId, current?.status === 'ringing' ? 'missed' : 'ended');
     io.to(`user:${toUserId}`).emit('call:rejected', { callId });
   });
 

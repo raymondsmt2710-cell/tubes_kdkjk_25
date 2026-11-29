@@ -117,7 +117,8 @@ test('call:reject ends the call and tells the caller', async () => {
 
   expect(await rejected).toEqual({ callId });
   const call = await prisma.call.findUnique({ where: { id: callId } });
-  expect(call?.status).toBe('ended');
+  // Ditolak saat masih berdering = tidak pernah terjawab.
+  expect(call?.status).toBe('missed');
   expect(call?.endedAt).toBeTruthy();
 });
 
