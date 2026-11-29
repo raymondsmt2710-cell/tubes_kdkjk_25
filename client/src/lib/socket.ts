@@ -1,6 +1,11 @@
 import { io, type Socket } from 'socket.io-client';
 
-export const SOCKET_URL = 'http://localhost:4000';
+/**
+ * Socket.IO mendengarkan di port 4000, berbeda dari port halaman (5173).
+ * Memakai `window.location.hostname` membuatnya tetap benar di `localhost`
+ * maupun saat dibuka dari laptop lain lewat IP LAN, tanpa perlu diubah manual.
+ */
+export const SOCKET_URL = `${window.location.protocol}//${window.location.hostname}:4000`;
 
 let socket: Socket | null = null;
 

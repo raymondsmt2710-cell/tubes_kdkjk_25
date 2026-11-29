@@ -8,11 +8,16 @@ const app = createApp();
 const httpServer = createServer(app);
 
 const io = new SocketServer(httpServer, {
-  cors: { origin: 'http://localhost:5173', credentials: true },
+  // Origin dibuka lebar supaya laptop lain di WiFi yang sama bisa tersambung
+  // (aplikasi ini hanya untuk demo di jaringan lokal, bukan produksi).
+  cors: { origin: true, credentials: true },
 });
 
 registerSocketHandlers(io);
 
-httpServer.listen(env.PORT, () => {
+// Dengarkan di semua antarmuka (0.0.0.0), bukan hanya localhost,
+// agar laptop lain bisa mengakses http://<IP-laptop-server>:4000.
+httpServer.listen(env.PORT, '0.0.0.0', () => {
   console.log(`Server berjalan di http://localhost:${env.PORT}`);
+  console.log(`Akses dari laptop lain: http://<IP-laptop-ini>:${env.PORT}`);
 });
