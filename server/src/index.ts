@@ -8,9 +8,12 @@ const app = createApp();
 const httpServer = createServer(app);
 
 const io = new SocketServer(httpServer, {
-  // Origin dibuka lebar supaya laptop lain di WiFi yang sama bisa tersambung
-  // (aplikasi ini hanya untuk demo di jaringan lokal, bukan produksi).
+  // Origin dibuka lebar supaya bisa dipakai dari laptop lain di WiFi yang sama
+  // maupun lewat tunnel HTTPS saat demo beda jaringan.
+  // (Aplikasi ini hanya untuk demo, bukan produksi.)
   cors: { origin: true, credentials: true },
+  // Terima semua Host header: tunnel memakai hostname acak yang tidak diketahui sebelumnya.
+  allowRequest: (_req, callback) => callback(null, true),
 });
 
 registerSocketHandlers(io);

@@ -1,15 +1,19 @@
 import { io, type Socket } from 'socket.io-client';
 
 /**
- * Socket.IO mendengarkan di port 4000, berbeda dari port halaman (5173).
- * Memakai `window.location.hostname` membuatnya tetap benar di `localhost`
- * maupun saat dibuka dari laptop lain lewat IP LAN, tanpa perlu diubah manual.
+ * Socket.IO disalurkan lewat origin halaman yang sama (proxy Vite di dev,
+ * atau tunnel HTTPS saat demo beda jaringan). Ini penting karena:
+ *  - di `localhost` port 4000 terbuka, tapi
+ *  - lewat tunnel (ngrok/cloudflared) hanya SATU port yang diekspos, jadi
+ *    koneksi ke :4000 akan gagal.
+ * Dengan memakai origin yang sama, websocket ikut ter-proxy dan tetap
+ * memakai HTTPS/WSS sehingga kamera & mikrofon tidak diblokir browser.
  */
-export const SOCKET_URL = `${window.location.protocol}//${window.location.hostname}:4000`;
+export const SOCKET_URL = window.location.origin;
 
 let socket: Socket | null = null;
 
-/** Koneksi langsung ke server (bukan lewat proxy) supaya websocket selalu tersedia saat demo. */
+/** Koneksi lewat origin yang sama dengan halaman, di-proxy ke server Socket.IO. */
 export function connectSocket(token: string): Socket {
   if (socket) {
     socket.disconnect();

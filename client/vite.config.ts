@@ -8,9 +8,13 @@ export default defineConfig({
     // lain di WiFi yang sama bisa membuka http://<IP-laptop-server>:5173.
     host: true,
     port: 5173,
+    // `ws: true` wajib agar Socket.IO (websocket) ikut diteruskan lewat origin yang sama.
     proxy: {
-      '/api': 'http://localhost:4000',
-      '/uploads': 'http://localhost:4000',
+      '/api': { target: 'http://localhost:4000', changeOrigin: true },
+      '/uploads': { target: 'http://localhost:4000', changeOrigin: true },
+      '/socket.io': { target: 'http://localhost:4000', ws: true, changeOrigin: true },
     },
+    // Tunnel HTTPS memakai hostname publik; Vite menolak host tak dikenal secara default.
+    allowedHosts: true,
   },
 });
