@@ -3,6 +3,7 @@ import { useCall } from '../store/call';
 import { useChat } from '../store/chat';
 import { useAuth } from '../store/auth';
 import { Avatar } from './Avatar';
+import { RemoteAudio } from './RemoteAudio';
 import { formatDuration } from '../lib/format';
 
 /** Video tile: srcObject harus dipasang lewat ref, bukan prop (React tidak bisa diff MediaStream). */
@@ -51,6 +52,10 @@ export function CallOverlay() {
 
   return (
     <div className={`call-screen ${isVideo ? 'video' : 'audio'}`}>
+      {/* PENTING: audio lawan bicara harus diputar lewat elemen <audio> tersendiri.
+          Elemen <video> tidak bisa diandalkan untuk memutar audio pada panggilan suara. */}
+      <RemoteAudio stream={remoteStream} />
+
       {isVideo ? (
         <>
           <VideoTile stream={remoteStream} className="remote-video" />

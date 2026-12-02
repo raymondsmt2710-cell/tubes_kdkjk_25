@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import { useCall } from '../store/call';
 import { useChat } from '../store/chat';
 import { Avatar } from './Avatar';
 import { VideoTile } from './CallOverlay';
+import { RemoteAudio } from './RemoteAudio';
 import { formatDuration } from '../lib/format';
-
 export function GroupCallOverlay() {
   const { groupCall, localStream, micOn, camOn, toggleMic, toggleCam, leaveGroupCall, error } = useCall();
   const conversations = useChat((s) => s.conversations);
@@ -27,7 +27,7 @@ export function GroupCallOverlay() {
       <div className="group-top">
         <strong>{conversation?.displayName ?? 'Panggilan grup'}</strong>
         <span>
-          {count} peserta · {formatDuration(elapsed)} · {groupCall.mode === 'livekit' ? 'LiveKit SFU' : 'Mesh P2P'}
+          {count} peserta Â· {formatDuration(elapsed)} Â· {groupCall.mode === 'livekit' ? 'LiveKit SFU' : 'Mesh P2P'}
         </span>
       </div>
 
@@ -44,6 +44,7 @@ export function GroupCallOverlay() {
                 </div>
               )}
               <span className="tile-name">{p.name}</span>
+              {index > 0 && <RemoteAudio stream={p.stream ?? null} />}
             </div>
           );
         })}
@@ -53,15 +54,17 @@ export function GroupCallOverlay() {
 
       <div className="call-controls">
         <button className={`round-btn ${micOn ? '' : 'off'}`} onClick={toggleMic} title="Mikrofon">
-          {micOn ? '🎤' : '🔇'}
+          {micOn ? 'ðŸŽ¤' : 'ðŸ”‡'}
         </button>
         <button className={`round-btn ${camOn ? '' : 'off'}`} onClick={toggleCam} title="Kamera">
-          {camOn ? '📹' : '🚫'}
+          {camOn ? 'ðŸ“¹' : 'ðŸš«'}
         </button>
         <button className="round-btn danger" onClick={leaveGroupCall} title="Keluar">
-          ✕
+          âœ•
         </button>
       </div>
     </div>
   );
 }
+
+
