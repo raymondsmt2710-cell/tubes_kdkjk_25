@@ -3,7 +3,7 @@ import type { Socket } from 'socket.io-client';
 import { getSocket } from '../lib/socket';
 import { useAuth } from './auth';
 import { useChat } from './chat';
-import { createPeer, getLocalStream, stopStream, type PeerHandle } from '../webrtc/peer';
+import { createPeer, getLocalStream, stopStream, describeMediaError, type PeerHandle } from '../webrtc/peer';
 import { GroupMesh } from '../webrtc/mesh';
 import { api } from '../lib/api';
 
@@ -222,7 +222,7 @@ export const useCall = create<CallState>((set, get) => {
         socket.emit('groupcall:start', { conversationId, media, mode });
         await get().joinGroupCall({ callId: '', conversationId, media, stream });
       } catch (err) {
-        set({ error: `Tidak bisa memakai kamera/mikrofon: ${(err as Error).message}` });
+        set({ error: describeMediaError(err) });
         stopStream(get().localStream);
         set({ localStream: null, groupCall: null });
       }
@@ -288,7 +288,7 @@ export const useCall = create<CallState>((set, get) => {
 
         set((state) => (state.groupCall ? { groupCall: { ...state.groupCall, mode } } : {}));
       } catch (err) {
-        set({ error: `Tidak bisa memakai kamera/mikrofon: ${(err as Error).message}` });
+        set({ error: describeMediaError(err) });
         get().leaveGroupCall();
       }
     },
@@ -453,13 +453,14 @@ async function startCallerPeer(
           set((s) => (s.call ? { call: { ...s.call, connected: true } } : {}));
         }
       },
+      onFailure: (message) => set({ error: message }),
     });
 
     const offer = await peer.pc.createOffer();
     await peer.pc.setLocalDescription(offer);
     socket.emit('call:signal', { toUserId: call.peerId, data: { sdp: peer.pc.localDescription } });
   } catch (err) {
-    set({ error: `Tidak bisa memakai kamera/mikrofon: ${(err as Error).message}` });
+    set({ error: describeMediaError(err) });
     get().hangup();
   }
 }
@@ -484,6 +485,7 @@ async function startCalleePeer(
         set((s) => (s.call ? { call: { ...s.call, connected: true } } : {}));
       }
     },
+    onFailure: (message) => set({ error: message }),
   });
 
   await peer.pc.setRemoteDescription(sdp);

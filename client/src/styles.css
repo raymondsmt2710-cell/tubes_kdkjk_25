@@ -322,9 +322,20 @@ button { font-family: inherit; cursor: pointer; }
 }
 .call-top span { font-size: 12px; color: rgba(255, 255, 255, .7); }
 .call-error {
-  position: absolute; top: 70px; background: rgba(229, 57, 53, .92);
-  padding: 8px 16px; border-radius: 8px; z-index: 4;
+  position: absolute; top: 70px; left: 50%; transform: translateX(-50%);
+  background: rgba(229, 57, 53, .95); padding: 10px 16px; border-radius: 10px;
+  z-index: 6; max-width: min(520px, 90vw); color: #fff; text-align: left;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, .35);
 }
+.call-error p { margin: 0 0 8px; line-height: 1.4; }
+.call-error .btn-ghost.small {
+  border-color: rgba(255, 255, 255, .5); color: #fff; background: rgba(255, 255, 255, .14);
+}
+.diagnostic {
+  margin: 8px 0 0; padding-left: 18px; font-size: 12.5px; line-height: 1.55;
+  max-height: 34vh; overflow-y: auto;
+}
+.diagnostic code { background: rgba(0, 0, 0, .28); padding: 1px 5px; border-radius: 4px; }
 
 .group { padding-top: 60px; }
 .group-top {

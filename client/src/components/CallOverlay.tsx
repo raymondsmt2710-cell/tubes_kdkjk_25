@@ -32,9 +32,10 @@ export function VideoTile({
 
 export function CallOverlay() {
   const { call, localStream, remoteStream, micOn, camOn, toggleMic, toggleCam, hangup, error } = useCall();
+  const [elapsed, setElapsed] = useState(0);
+  const [showDiagnostic, setShowDiagnostic] = useState(false);
   const conversations = useChat((s) => s.conversations);
   const me = useAuth((s) => s.user);
-  const [elapsed, setElapsed] = useState(0);
 
   const peer = conversations.flatMap((c) => c.members).find((m) => m.id === call?.peerId);
 
@@ -72,7 +73,23 @@ export function CallOverlay() {
         </div>
       )}
 
-      {error && <p className="call-error">{error}</p>}
+      {error && (
+        <div className="call-error">
+          <p>{error}</p>
+          <button className="btn-ghost small" onClick={() => setShowDiagnostic((v) => !v)}>
+            {showDiagnostic ? 'Sembunyikan' : 'Cara memperbaiki'}
+          </button>
+          {showDiagnostic && (
+            <ol className="diagnostic">
+              <li>Pastikan halaman dibuka di <code>localhost</code> atau <code>https://</code>.</li>
+              <li>Klik ikon 🔒 di address bar → izinkan kamera &amp; mikrofon.</li>
+              <li>Tutup aplikasi lain yang memakai kamera (Zoom, Teams, OBS).</li>
+              <li>Untuk dua perangkat berbeda jaringan, koneksi media butuh TURN — sudah dikonfigurasi, tapi jaringan kantor/kampus tertentu bisa memblokirnya.</li>
+              <li>Cara paling pasti untuk demo: dua jendela di komputer yang sama.</li>
+            </ol>
+          )}
+        </div>
+      )}
 
       <div className="call-controls">
         <button className={`round-btn ${micOn ? '' : 'off'}`} onClick={toggleMic} title={micOn ? 'Matikan mikrofon' : 'Nyalakan mikrofon'}>
