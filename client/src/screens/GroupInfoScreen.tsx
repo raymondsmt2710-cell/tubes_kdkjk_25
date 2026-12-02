@@ -57,7 +57,7 @@ export function GroupInfoScreen({ conversation, onClose }: Props) {
         <header className="modal-header">
           <h2>Info grup</h2>
           <button className="icon-btn" onClick={onClose} title="Tutup">
-            âœ•
+            ✕
           </button>
         </header>
 
@@ -73,10 +73,12 @@ export function GroupInfoScreen({ conversation, onClose }: Props) {
             <div className="conv-item static" key={m.id}>
               <Avatar name={m.username} size={36} src={m.avatarUrl} />
               <div className="conv-body">
-                <strong>
-                  {m.username}
-                  {m.id === me?.id && <span className="muted"> (Anda)</span>}
-                </strong>
+                <div className="conv-top">
+                  <strong>
+                    {m.username}
+                    {m.id === me?.id && <span className="muted"> (Anda)</span>}
+                  </strong>
+                </div>
               </div>
               {m.role === 'admin' && <span className="badge-admin">admin</span>}
             </div>
@@ -90,20 +92,25 @@ export function GroupInfoScreen({ conversation, onClose }: Props) {
               className="full-input"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Cari usernameâ€¦"
+              placeholder="Cari username…"
             />
             <div className="pick-list">
               {results.map((u) => (
                 <div className="conv-item static" key={u.id}>
                   <Avatar name={u.username} size={36} />
                   <div className="conv-body">
-                    <strong>{u.username}</strong>
+                    <div className="conv-top">
+                      <strong>{u.username}</strong>
+                    </div>
                   </div>
                   <button className="btn-ghost small" onClick={() => invite(u.id)} disabled={busy === u.id}>
-                    {busy === u.id ? 'â€¦' : 'Tambah'}
+                    {busy === u.id ? '…' : 'Tambah'}
                   </button>
                 </div>
               ))}
+              {query.trim().length >= 2 && results.length === 0 && (
+                <p className="muted pad">Tidak ada pengguna yang bisa ditambahkan.</p>
+              )}
             </div>
           </>
         ) : (
@@ -115,4 +122,3 @@ export function GroupInfoScreen({ conversation, onClose }: Props) {
     </div>
   );
 }
-

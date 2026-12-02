@@ -19,7 +19,7 @@ export function IncomingCall() {
     const el = audioRef.current;
     if (!el) return;
     el.loop = true;
-    el.volume = 0.4;
+    el.volume = 0.45;
     // Autoplay bisa diblokir browser; abaikan kegagalan, layar tetap tampil.
     void el.play().catch(() => undefined);
     return () => {
@@ -33,6 +33,7 @@ export function IncomingCall() {
   return (
     <div className="call-screen incoming">
       <audio ref={audioRef} src="/ringtone.wav" preload="auto" />
+
       <div className="incoming-body">
         <Avatar name={caller?.username ?? 'Penelepon'} size={110} src={caller?.avatarUrl} />
         <h2>{caller?.username ?? 'Penelepon'}</h2>
@@ -40,15 +41,15 @@ export function IncomingCall() {
           {incoming.media === 'video' ? 'Panggilan video masuk' : 'Telepon masuk'}
         </p>
       </div>
+
       <div className="incoming-actions">
         <button className="round-btn danger" onClick={reject} title="Tolak">
-          âœ•
+          ✕
         </button>
         <button className="round-btn success" onClick={() => void accept()} title="Terima">
-          ðŸ“ž
+          📞
         </button>
       </div>
     </div>
   );
 }
-

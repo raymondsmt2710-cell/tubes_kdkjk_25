@@ -5,6 +5,7 @@ import { Avatar } from './Avatar';
 import { VideoTile } from './CallOverlay';
 import { RemoteAudio } from './RemoteAudio';
 import { formatDuration } from '../lib/format';
+
 export function GroupCallOverlay() {
   const { groupCall, localStream, micOn, camOn, toggleMic, toggleCam, leaveGroupCall, error } = useCall();
   const conversations = useChat((s) => s.conversations);
@@ -27,13 +28,14 @@ export function GroupCallOverlay() {
       <div className="group-top">
         <strong>{conversation?.displayName ?? 'Panggilan grup'}</strong>
         <span>
-          {count} peserta Â· {formatDuration(elapsed)} Â· {groupCall.mode === 'livekit' ? 'LiveKit SFU' : 'Mesh P2P'}
+          {count} peserta · {formatDuration(elapsed)} · {groupCall.mode === 'livekit' ? 'LiveKit SFU' : 'Mesh P2P'}
         </span>
       </div>
 
       <div className={`group-grid ${gridClass}`}>
         {participants.map((p, index) => {
-          const stream = p.userId === participants[0].userId ? localStream : p.stream;
+          // Peserta pertama selalu diri sendiri (lihat joinGroupCall).
+          const stream = index === 0 ? localStream : p.stream;
           return (
             <div className={`group-tile ${p.speaking ? 'speaking' : ''}`} key={p.userId}>
               {stream ? (
@@ -44,6 +46,7 @@ export function GroupCallOverlay() {
                 </div>
               )}
               <span className="tile-name">{p.name}</span>
+              {/* Audio tiap peserta diputar lewat elemen <audio> tersendiri. */}
               {index > 0 && <RemoteAudio stream={p.stream ?? null} />}
             </div>
           );
@@ -54,17 +57,15 @@ export function GroupCallOverlay() {
 
       <div className="call-controls">
         <button className={`round-btn ${micOn ? '' : 'off'}`} onClick={toggleMic} title="Mikrofon">
-          {micOn ? 'ðŸŽ¤' : 'ðŸ”‡'}
+          {micOn ? '🎤' : '🔇'}
         </button>
         <button className={`round-btn ${camOn ? '' : 'off'}`} onClick={toggleCam} title="Kamera">
-          {camOn ? 'ðŸ“¹' : 'ðŸš«'}
+          {camOn ? '📹' : '🚫'}
         </button>
         <button className="round-btn danger" onClick={leaveGroupCall} title="Keluar">
-          âœ•
+          ✕
         </button>
       </div>
     </div>
   );
 }
-
-
