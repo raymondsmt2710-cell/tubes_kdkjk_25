@@ -12,7 +12,9 @@ const messageTypeSchema = z.enum(['text', 'image', 'file', 'audio', 'system']);
 const sendSchema = z.object({
   conversationId: z.string().min(1),
   type: messageTypeSchema,
-  content: z.string().min(1).max(8000),  tempId: z.string().optional(),
+  // `.trim()` lalu `min(1)` menolak pesan yang hanya berisi spasi atau baris kosong.
+  content: z.string().trim().min(1).max(8000),
+  tempId: z.string().optional(),
 });
 
 const typingSchema = z.object({
@@ -85,10 +87,15 @@ export function registerChatHandlers(io: Server, socket: Socket): void {
     }
   });
 
-  socket.on('typing', (raw: unknown) => {
+  socket.on('typing', async (raw: unknown) => {
     const parsed = typingSchema.safeParse(raw);
     if (!parsed.success) return;
     const { conversationId, isTyping } = parsed.data;
+
+    // Tanpa pemeriksaan ini, siapa pun bisa mengirim "sedang mengetik" ke
+    // percakapan orang lain bila mengetahui conversationId-nya.
+    if (!(await assertMember(userId, conversationId))) return;
+
     socket.to(conversationId).emit('typing', { conversationId, userId, isTyping });
   });
 

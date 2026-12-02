@@ -51,7 +51,21 @@ export function registerCallHandlers(io: Server, socket: Socket): void {
     if (!parsed.success) return ack?.({ error: 'invalid' });
     const { toUserId, conversationId, media } = parsed.data;
 
+    // Tidak masuk akal menelepon diri sendiri.
+    if (toUserId === userId) return ack?.({ error: 'self' });
+
     try {
+      // Kedua pihak harus anggota percakapan yang sama, dan lawan bicaranya
+      // harus benar-benar ada di percakapan itu.
+      const members = await prisma.conversationMember.findMany({
+        where: { conversationId },
+        select: { userId: true },
+      });
+      const memberIds = members.map((m) => m.userId);
+      if (!memberIds.includes(userId) || !memberIds.includes(toUserId)) {
+        return ack?.({ error: 'forbidden' });
+      }
+
       const call = await prisma.call.create({
         data: { conversationId, callerId: userId, media, status: 'ringing' },
       });

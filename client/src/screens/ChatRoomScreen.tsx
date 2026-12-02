@@ -219,6 +219,22 @@ export function ChatRoomScreen({ isMobile, onBack }: ChatRoomProps = {}) {
       </header>
 
       <div className="messages" ref={listRef}>
+        {list.length === 0 && !isGroup && (
+          <div className="chat-empty">
+            <p>Belum ada pesan.</p>
+            <small>Kirim pesan pertama untuk memulai percakapan dengan {conversation.displayName}.</small>
+          </div>
+        )}
+
+        {list.length === 0 && isGroup && (
+          <div className="chat-empty">
+            <p>Grup ini masih kosong.</p>
+            <small>
+              Ajak anggota lain mengobrol. Ada {conversation.members.length} anggota di grup ini.
+            </small>
+          </div>
+        )}
+
         {renderMessages(list, me?.id ?? '', conversation, () => void onLoadMore(), loadingMore)}
 
         {whoTyping.length > 0 && (
@@ -371,14 +387,17 @@ function renderMessages(
     );
   });
 
-  // Tombol muat pesan lama diletakkan di paling atas daftar.
-  nodes.push(
-    <div className="load-more-row" key="load-more">
-      <button className="load-more" onClick={onLoadMore} disabled={loadingMore || list.length === 0}>
-        {loadingMore ? 'Memuat…' : 'Muat pesan lama'}
-      </button>
-    </div>
-  );
+  // Tombol muat pesan lama diletakkan di paling atas daftar,
+  // dan hanya muncul bila memang ada pesan.
+  if (list.length > 0) {
+    nodes.push(
+      <div className="load-more-row" key="load-more">
+        <button className="load-more" onClick={onLoadMore} disabled={loadingMore}>
+          {loadingMore ? 'Memuat…' : 'Muat pesan lama'}
+        </button>
+      </div>
+    );
+  }
 
   return nodes;
 }
