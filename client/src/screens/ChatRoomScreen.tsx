@@ -1,18 +1,36 @@
-import { useEffect, useRef, useState } from 'react';
+﻿import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../store/auth';
 import { useChat, type ChatMessage, type MessageStatus } from '../store/chat';
 import { Avatar } from '../components/Avatar';
 import { api, mediaUrl } from '../lib/api';
 import { formatDay, formatTime } from '../lib/format';
 import { GroupInfoScreen } from './GroupInfoScreen';
+import { VoiceRecorder } from '../components/VoiceRecorder';
+
+/** Baca payload voice note dari `content` (JSON) atau format lama (URL saja). */
+function parseAudio(content: string): { url: string; duration: number } | null {
+  try {
+    const p = JSON.parse(content) as { url?: string; duration?: number };
+    if (typeof p?.url === 'string') return { url: p.url, duration: Number(p.duration) || 0 };
+  } catch {
+    /* bukan JSON */
+  }
+  if (content.startsWith('/uploads/')) return { url: content, duration: 0 };
+  return null;
+}
+
+function fmtDuration(seconds: number): string {
+  const s = Math.max(0, Math.round(seconds));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
 
 function Ticks({ status, isGroup }: { status: MessageStatus; isGroup?: boolean }) {
-  if (status === 'sending') return <span className="ticks" title="Mengirim">🕘</span>;
-  if (status === 'failed') return <span className="ticks failed" title="Gagal terkirim">⚠</span>;
+  if (status === 'sending') return <span className="ticks" title="Mengirim">ðŸ•˜</span>;
+  if (status === 'failed') return <span className="ticks failed" title="Gagal terkirim">âš </span>;
   // Di grup, server belum melaporkan siapa saja yang sudah membaca, jadi centang
   // biru "dibaca" hanya ditampilkan untuk chat pribadi agar tidak berbohong.
-  if (status === 'read' && !isGroup) return <span className="ticks read" title="Dibaca">✓✓</span>;
-  return <span className="ticks" title="Terkirim">✓</span>;
+  if (status === 'read' && !isGroup) return <span className="ticks read" title="Dibaca">âœ“âœ“</span>;
+  return <span className="ticks" title="Terkirim">âœ“</span>;
 }
 
 export function ChatRoomScreen() {
@@ -24,6 +42,7 @@ export function ChatRoomScreen() {
     typing,
     presence,
     sendMessage,
+    sendVoiceNote,
     sendTyping,
     loadMore,
     startPrivate,
@@ -35,6 +54,7 @@ export function ChatRoomScreen() {
   const [showInfo, setShowInfo] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const [showRecorder, setShowRecorder] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const typingTimer = useRef<number | null>(null);
 
@@ -43,9 +63,9 @@ export function ChatRoomScreen() {
   const whoTyping = (activeId ? typing[activeId] ?? [] : []).filter((id) => id !== me?.id);
 
   useEffect(() => {
-    if (conversation) document.title = `${conversation.displayName} — chatapp`;
+    if (conversation) document.title = `${conversation.displayName} â€” chatapp`;
     return () => {
-      document.title = 'chatapp — Chat, Telepon & Video Call';
+      document.title = 'chatapp â€” Chat, Telepon & Video Call';
     };
   }, [conversation]);
 
@@ -91,7 +111,7 @@ export function ChatRoomScreen() {
     return (
       <section className="room empty">
         <div className="empty-state">
-          <span>💬</span>
+          <span>ðŸ’¬</span>
           <h2>Pilih percakapan</h2>
           <p>Pilih chat di kiri, atau cari username untuk memulai percakapan baru.</p>
         </div>
@@ -105,14 +125,14 @@ export function ChatRoomScreen() {
   return (
     <section className="room">
       <header className="room-header">
-        <Avatar name={conversation.displayName} size={40} online={conversation.type === 'PRIVATE' ? Boolean(isOnline) : undefined} />
+        <Avatar name={conversation.displayName} size={40} src={conversation.type === 'PRIVATE' ? other?.avatarUrl : null} online={conversation.type === 'PRIVATE' ? Boolean(isOnline) : undefined} />
         <div className="room-title">
           <strong>{conversation.displayName}</strong>
           <span className="muted">
             {conversation.type === 'GROUP'
               ? `${conversation.members.length} anggota`
               : whoTyping.length > 0
-                ? 'sedang mengetik…'
+                ? 'sedang mengetikâ€¦'
                 : isOnline
                   ? 'Online'
                   : 'Offline'}
@@ -126,14 +146,14 @@ export function ChatRoomScreen() {
                 title="Telepon suara"
                 onClick={() => useCallHook.startCall(other.id, conversation.id, 'audio')}
               >
-                📞
+                ðŸ“ž
               </button>
               <button
                 className="icon-btn"
                 title="Panggilan video"
                 onClick={() => useCallHook.startCall(other.id, conversation.id, 'video')}
               >
-                🎥
+                ðŸŽ¥
               </button>
             </>
           )}
@@ -143,12 +163,12 @@ export function ChatRoomScreen() {
               title="Mulai panggilan grup"
               onClick={() => useCallHook.startGroupCall(conversation.id, 'video')}
             >
-              🎥
+              ðŸŽ¥
             </button>
           )}
           {conversation.type === 'GROUP' && (
             <button className="icon-btn" title="Info grup" onClick={() => setShowInfo(true)}>
-              ℹ️
+              â„¹ï¸
             </button>
           )}
         </div>
@@ -168,29 +188,48 @@ export function ChatRoomScreen() {
         {whoTyping.length > 0 && (
           <div className="typing-bubble">
             {conversation.type === 'GROUP'
-              ? `${whoTyping.map((id) => conversation.members.find((m) => m.id === id)?.username ?? 'Seseorang').join(', ')} sedang mengetik…`
-              : 'sedang mengetik…'}
+              ? `${whoTyping.map((id) => conversation.members.find((m) => m.id === id)?.username ?? 'Seseorang').join(', ')} sedang mengetikâ€¦`
+              : 'sedang mengetikâ€¦'}
           </div>
         )}
       </div>
 
       {(error ?? storeError) && <p className="form-error pad">{error ?? storeError}</p>}
 
-      <form className="composer" onSubmit={submit}>        <button
+      {showRecorder && (
+        <VoiceRecorder
+          onCancel={() => setShowRecorder(false)}
+          onSend={async (audio) => {
+            await sendVoiceNote(conversation.id, audio.blob, audio.duration);
+            setShowRecorder(false);
+          }}
+        />
+      )}
+
+      <form className="composer" onSubmit={submit}>
+        <button
           type="button"
           className="icon-btn"
           title="Lampirkan file"
           onClick={() => fileRef.current?.click()}
           disabled={uploading}
         >
-          {uploading ? '⏳' : '📎'}
+          {uploading ? 'â³' : 'ðŸ“Ž'}
+        </button>
+        <button
+          type="button"
+          className="icon-btn"
+          title="Rekam pesan suara"
+          onClick={() => setShowRecorder((v) => !v)}
+        >
+          ðŸŽ¤
         </button>
         <input ref={fileRef} type="file" hidden onChange={pickFile} accept="image/*,application/pdf,.zip,.doc,.docx" />
         <input
           className="composer-input"
           value={draft}
           onChange={(e) => onType(e.target.value)}
-          placeholder="Tulis pesan…"
+          placeholder="Tulis pesanâ€¦"
           aria-label="Tulis pesan"
         />
         <button className="btn-primary" type="submit" disabled={!draft.trim()}>
@@ -240,6 +279,7 @@ function renderMessages(list: ChatMessage[], myId: string, conversation: { type:
     const mine = msg.senderId === myId;
     const senderName = conversation.members.find((m) => m.id === msg.senderId)?.username ?? '';
     const isImage = msg.type === 'image';
+    const audio = msg.type === 'audio' ? parseAudio(msg.content) : null;
 
     nodes.push(
       <div className={`bubble-row ${mine ? 'mine' : ''}`} key={msg.id}>
@@ -247,9 +287,14 @@ function renderMessages(list: ChatMessage[], myId: string, conversation: { type:
           {!mine && conversation.type === 'GROUP' && <span className="bubble-sender">{senderName}</span>}
           {isImage ? (
             <img className="bubble-image" src={mediaUrl(msg.content)} alt="Gambar terkirim" />
+          ) : audio ? (
+            <div className="bubble-audio">
+              <audio controls preload="metadata" src={mediaUrl(audio.url)} className="audio-player" />
+              <span className="audio-duration">ðŸŽ¤ {fmtDuration(audio.duration)}</span>
+            </div>
           ) : msg.type === 'file' ? (
             <a className="bubble-file" href={mediaUrl(msg.content)} target="_blank" rel="noreferrer">
-              📄 {msg.content.split('/').pop()}
+              ðŸ“„ {msg.content.split('/').pop()}
             </a>
           ) : (
             <span className="bubble-text">{msg.content}</span>
@@ -265,3 +310,4 @@ function renderMessages(list: ChatMessage[], myId: string, conversation: { type:
 
   return nodes;
 }
+

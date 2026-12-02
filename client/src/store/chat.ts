@@ -53,6 +53,7 @@ interface ChatState {
   openConversation: (id: string) => Promise<void>;
   closeConversation: () => void;
   sendMessage: (conversationId: string, content: string, type: string) => Promise<void>;
+  sendVoiceNote: (conversationId: string, blob: Blob, duration: number) => Promise<void>;
   sendTyping: (conversationId: string, isTyping: boolean) => void;
   startPrivate: (userId: string) => Promise<string>;
   createGroup: (name: string, memberIds: string[]) => Promise<string>;
@@ -174,6 +175,21 @@ export const useChat = create<ChatState>((set, get) => ({
 
   sendTyping: (conversationId, isTyping) => {
     getSocket()?.emit('typing', { conversationId, isTyping });
+  },
+
+  sendVoiceNote: async (conversationId, blob, duration) => {
+    // Unggah ke server lalu kirim sebagai pesan bertipe 'audio'.
+    // Durasi ikut dikirim karena skema database tidak punya kolom durasi.
+    const upload = await api.upload(
+      new File([blob], `voice-${Date.now()}.${blob.type.includes('mp4') ? 'm4a' : 'webm'}`, {
+        type: blob.type || 'audio/webm',
+      })
+    );
+    await get().sendMessage(
+      conversationId,
+      JSON.stringify({ url: upload.url, duration: Math.round(duration * 10) / 10 }),
+      'audio'
+    );
   },
 
   startPrivate: async (userId) => {

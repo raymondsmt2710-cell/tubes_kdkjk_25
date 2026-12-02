@@ -4,6 +4,7 @@ import jwt from 'jsonwebtoken';
 import { env } from '../env';
 import { prisma } from '../prisma';
 import { assertMember } from '../lib/membership';
+import { decodeAudio } from '../lib/audio';
 import { addSocket, removeSocket } from './presence';
 
 const messageTypeSchema = z.enum(['text', 'image', 'file', 'audio', 'system']);
@@ -11,8 +12,7 @@ const messageTypeSchema = z.enum(['text', 'image', 'file', 'audio', 'system']);
 const sendSchema = z.object({
   conversationId: z.string().min(1),
   type: messageTypeSchema,
-  content: z.string().min(1).max(8000),
-  tempId: z.string().optional(),
+  content: z.string().min(1).max(8000),  tempId: z.string().optional(),
 });
 
 const typingSchema = z.object({
@@ -46,6 +46,15 @@ export function registerChatHandlers(io: Server, socket: Socket): void {
       if (!parsed.success) return respond({ error: 'invalid' });
 
       const { conversationId, type, content, tempId } = parsed.data;
+
+      // Voice note: durasi disimpan bersama URL di dalam `content` (lihat lib/audio.ts).
+      // Media tetap harus berasal dari unggahan kita sendiri.
+      if (type === 'audio' && !decodeAudio(content)) {
+        return respond({ error: 'invalid' });
+      }
+      if (type === 'image' || type === 'file') {
+        if (!/^\/uploads\/[A-Za-z0-9._-]+$/.test(content)) return respond({ error: 'invalid' });
+      }
 
       // Cek ke database, bukan cache koneksi: anggota baru langsung bisa kirim,
       // anggota yang dikeluarkan langsung kehilangan akses.

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
 import { useAuth } from '../store/auth';
 import { useChat, type ConversationSummary } from '../store/chat';
@@ -57,7 +57,7 @@ export function GroupInfoScreen({ conversation, onClose }: Props) {
         <header className="modal-header">
           <h2>Info grup</h2>
           <button className="icon-btn" onClick={onClose} title="Tutup">
-            ✕
+            âœ•
           </button>
         </header>
 
@@ -71,7 +71,7 @@ export function GroupInfoScreen({ conversation, onClose }: Props) {
         <div className="pick-list">
           {conversation.members.map((m) => (
             <div className="conv-item static" key={m.id}>
-              <Avatar name={m.username} size={36} />
+              <Avatar name={m.username} size={36} src={m.avatarUrl} />
               <div className="conv-body">
                 <strong>
                   {m.username}
@@ -90,7 +90,7 @@ export function GroupInfoScreen({ conversation, onClose }: Props) {
               className="full-input"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Cari username…"
+              placeholder="Cari usernameâ€¦"
             />
             <div className="pick-list">
               {results.map((u) => (
@@ -100,7 +100,7 @@ export function GroupInfoScreen({ conversation, onClose }: Props) {
                     <strong>{u.username}</strong>
                   </div>
                   <button className="btn-ghost small" onClick={() => invite(u.id)} disabled={busy === u.id}>
-                    {busy === u.id ? '…' : 'Tambah'}
+                    {busy === u.id ? 'â€¦' : 'Tambah'}
                   </button>
                 </div>
               ))}
@@ -115,3 +115,4 @@ export function GroupInfoScreen({ conversation, onClose }: Props) {
     </div>
   );
 }
+

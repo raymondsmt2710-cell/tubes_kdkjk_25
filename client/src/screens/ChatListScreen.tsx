@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+﻿import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../store/auth';
 import { useChat, type ConversationSummary } from '../store/chat';
 import { Avatar } from '../components/Avatar';
 import { formatListTime } from '../lib/format';
 import { api } from '../lib/api';
 import { NewGroupScreen } from './NewGroupScreen';
+import { ProfileScreen } from './ProfileScreen';
 
 interface Props {
   activeTab: 'chats' | 'calls';
@@ -18,8 +19,9 @@ export function ChatListScreen({ activeTab, onChangeTab }: Props) {
 
   const [query, setQuery] = useState('');
   const [showNewGroup, setShowNewGroup] = useState(false);
+  const [showProfile, setShowProfile] = useState(false);
   const [searching, setSearching] = useState(false);
-  const [found, setFound] = useState<{ id: string; username: string; email: string }[]>([]);
+  const [found, setFound] = useState<{ id: string; username: string; email: string; avatarUrl?: string | null }[]>([]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -37,7 +39,7 @@ export function ChatListScreen({ activeTab, onChangeTab }: Props) {
     setSearching(true);
     const timer = setTimeout(async () => {
       try {
-        const res = await api.get<{ id: string; username: string; email: string }[]>(
+        const res = await api.get<{ id: string; username: string; email: string; avatarUrl?: string | null }[]>(
           `/users/search?q=${encodeURIComponent(q)}`
         );
         if (!cancelled) setFound(res);
@@ -61,7 +63,9 @@ export function ChatListScreen({ activeTab, onChangeTab }: Props) {
     <aside className="sidebar">
       <header className="sidebar-header">
         <div className="sidebar-user">
-          <Avatar name={user?.username ?? '?'} size={38} />
+          <button className="avatar-btn" onClick={() => setShowProfile(true)} title="Ubah foto profil">
+            <Avatar name={user?.username ?? '?'} size={38} src={user?.avatarUrl} />
+          </button>
           <div>
             <strong>{user?.username}</strong>
             <span className="muted">Online</span>
@@ -69,10 +73,10 @@ export function ChatListScreen({ activeTab, onChangeTab }: Props) {
         </div>
         <div className="sidebar-actions">
           <button className="icon-btn" title="Buat grup" onClick={() => setShowNewGroup(true)}>
-            👥
+            ðŸ‘¥
           </button>
           <button className="icon-btn" title="Keluar" onClick={logout}>
-            ⎋
+            âŽ‹
           </button>
         </div>
       </header>
@@ -90,13 +94,13 @@ export function ChatListScreen({ activeTab, onChangeTab }: Props) {
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Cari atau mulai chat baru…"
+          placeholder="Cari atau mulai chat baruâ€¦"
           aria-label="Cari percakapan atau user"
         />
       </div>
 
       <div className="conv-list">
-        {searching && <p className="muted pad">Mencari…</p>}
+        {searching && <p className="muted pad">Mencariâ€¦</p>}
 
         {found.length > 0 && (
           <div className="search-results">
@@ -111,7 +115,7 @@ export function ChatListScreen({ activeTab, onChangeTab }: Props) {
                   setFound([]);
                 }}
               >
-                <Avatar name={u.username} />
+                <Avatar name={u.username} src={u.avatarUrl} />
                 <div className="conv-body">
                   <div className="conv-top">
                     <strong>{u.username}</strong>
@@ -138,7 +142,7 @@ export function ChatListScreen({ activeTab, onChangeTab }: Props) {
               className={`conv-item ${conv.id === activeId ? 'active' : ''}`}
               onClick={() => void openConversation(conv.id)}
             >
-              <Avatar name={conv.displayName} online={conv.type === 'PRIVATE' ? Boolean(online) : undefined} />
+              <Avatar name={conv.displayName} src={conv.type === 'PRIVATE' ? other?.avatarUrl : null} online={conv.type === 'PRIVATE' ? Boolean(online) : undefined} />
               <div className="conv-body">
                 <div className="conv-top">
                   <strong>
@@ -153,7 +157,7 @@ export function ChatListScreen({ activeTab, onChangeTab }: Props) {
                   <span className="conv-preview">
                     {conv.lastMessage
                       ? conv.lastMessage.type === 'image'
-                        ? '📷 Foto'
+                        ? 'ðŸ“· Foto'
                         : conv.lastMessage.content
                       : 'Belum ada pesan'}
                   </span>
@@ -166,6 +170,8 @@ export function ChatListScreen({ activeTab, onChangeTab }: Props) {
       </div>
 
       {showNewGroup && <NewGroupScreen onClose={() => setShowNewGroup(false)} />}
+      {showProfile && <ProfileScreen onClose={() => setShowProfile(false)} />}
     </aside>
   );
 }
+

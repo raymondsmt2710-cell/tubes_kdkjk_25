@@ -173,7 +173,10 @@ button { font-family: inherit; cursor: pointer; }
 .avatar {
   position: relative; border-radius: 50%; color: #fff; font-weight: 700;
   display: grid; place-items: center; flex-shrink: 0; user-select: none;
+  overflow: hidden;
 }
+.avatar.has-photo { background: var(--panel-2) !important; }
+.avatar-img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .avatar-dot {
   position: absolute; right: -1px; bottom: -1px; width: 11px; height: 11px;
   border-radius: 50%; background: var(--muted); border: 2px solid var(--panel);
@@ -368,3 +371,27 @@ button { font-family: inherit; cursor: pointer; }
 .sr-only {
   position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0);
 }
+
+/* ---------- Voice note ---------- */
+.recorder {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 10px 14px; background: var(--panel-2);
+  border-top: 1px solid var(--border);
+}
+.recorder-preview { flex: 1; min-width: 200px; height: 36px; }
+.recording-dot {
+  width: 11px; height: 11px; border-radius: 50%; background: var(--danger);
+  animation: pulse 1s infinite;
+}
+@keyframes pulse { 0%,100% { opacity: 1 } 50% { opacity: .25 } }
+.recording-time { font-variant-numeric: tabular-nums; font-weight: 600; }
+.recorder-error { flex-basis: 100%; }
+
+.bubble-audio { display: flex; align-items: center; gap: 8px; min-width: 210px; }
+.audio-player { height: 34px; max-width: 240px; }
+.audio-duration { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+
+/* ---------- Profile ---------- */
+.avatar-btn { border: 0; background: transparent; padding: 0; border-radius: 50%; line-height: 0; }
+.avatar-btn:hover { outline: 2px solid var(--accent); outline-offset: 2px; }
+.profile-actions { display: flex; gap: 8px; justify-content: center; }

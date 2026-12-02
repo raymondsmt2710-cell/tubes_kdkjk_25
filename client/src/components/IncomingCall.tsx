@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+﻿import { useEffect, useRef } from 'react';
 import { useCall } from '../store/call';
 import { useChat } from '../store/chat';
 import { Avatar } from './Avatar';
@@ -34,7 +34,7 @@ export function IncomingCall() {
     <div className="call-screen incoming">
       <audio ref={audioRef} src="/ringtone.wav" preload="auto" />
       <div className="incoming-body">
-        <Avatar name={caller?.username ?? 'Penelepon'} size={110} />
+        <Avatar name={caller?.username ?? 'Penelepon'} size={110} src={caller?.avatarUrl} />
         <h2>{caller?.username ?? 'Penelepon'}</h2>
         <p className="call-subtitle">
           {incoming.media === 'video' ? 'Panggilan video masuk' : 'Telepon masuk'}
@@ -42,12 +42,13 @@ export function IncomingCall() {
       </div>
       <div className="incoming-actions">
         <button className="round-btn danger" onClick={reject} title="Tolak">
-          ✕
+          âœ•
         </button>
         <button className="round-btn success" onClick={() => void accept()} title="Terima">
-          📞
+          ðŸ“ž
         </button>
       </div>
     </div>
   );
 }
+

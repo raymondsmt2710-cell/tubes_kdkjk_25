@@ -82,3 +82,33 @@ authRouter.get('/me', requireAuth, async (req, res, next) => {
     next(err);
   }
 });
+
+/**
+ * Avatar hanya boleh berupa path hasil upload kita sendiri (`/uploads/<file>`).
+ * Ini mencegah URL eksternal (pelacakan) dan skema berbahaya seperti `javascript:`.
+ */
+const avatarSchema = z.object({
+  avatarUrl: z
+    .string()
+    .regex(/^\/uploads\/[A-Za-z0-9._-]+$/, 'Foto profil harus berasal dari unggahan aplikasi')
+    .nullable(),
+});
+
+authRouter.put('/me', requireAuth, async (req, res, next) => {
+  try {
+    const parsed = avatarSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues[0].message });
+    }
+
+    const user = await prisma.user.update({
+      where: { id: req.userId! },
+      data: { avatarUrl: parsed.data.avatarUrl },
+      select: { id: true, username: true, email: true, avatarUrl: true },
+    });
+
+    return res.json(user);
+  } catch (err) {
+    next(err);
+  }
+});

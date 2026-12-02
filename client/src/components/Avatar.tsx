@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { mediaUrl } from '../lib/api';
 
 const COLORS = [
   '#128c7e',
@@ -22,19 +23,34 @@ interface AvatarProps {
   name: string;
   size?: number;
   online?: boolean;
+  /** Path foto profil (mis. `/uploads/xxx.png`). Bila kosong, tampilkan inisial. */
+  src?: string | null;
 }
 
-export function Avatar({ name, size = 44, online }: AvatarProps) {
+export function Avatar({ name, size = 44, online, src }: AvatarProps) {
   const bg = useMemo(() => colorFor(name), [name]);
   const initial = name.trim().slice(0, 1).toUpperCase() || '?';
+  const hasPhoto = Boolean(src);
 
   return (
     <div
-      className="avatar"
+      className={`avatar ${hasPhoto ? 'has-photo' : ''}`}
       style={{ width: size, height: size, background: bg, fontSize: size * 0.42 }}
       aria-label={name}
     >
-      {initial}
+      {hasPhoto ? (
+        <img
+          src={mediaUrl(src as string)}
+          alt={name}
+          className="avatar-img"
+          // Bila file foto hilang, kembali ke inisial agar tidak ada ikon rusak.
+          onError={(e) => {
+            (e.currentTarget as HTMLImageElement).style.display = 'none';
+          }}
+        />
+      ) : (
+        initial
+      )}
       {online !== undefined && (
         <span className={`avatar-dot ${online ? 'is-online' : ''}`} title={online ? 'Online' : 'Offline'} />
       )}

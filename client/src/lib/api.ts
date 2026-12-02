@@ -38,6 +38,14 @@ export const api = {
     }).then((r) => handle<T>(r));
   },
 
+  put<T>(path: string, body?: unknown): Promise<T> {
+    return fetch(`/api${path}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', ...authHeader() },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    }).then((r) => handle<T>(r));
+  },
+
   upload(file: File): Promise<{ url: string; type: 'image' | 'file'; size: number; name: string }> {
     const form = new FormData();
     form.append('file', file);

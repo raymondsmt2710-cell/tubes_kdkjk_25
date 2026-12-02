@@ -18,10 +18,12 @@ interface AuthState {
   hydrate: () => void;
   login: (email: string, password: string) => Promise<void>;
   register: (username: string, email: string, password: string) => Promise<void>;
+  /** Simpan foto profil baru (atau null untuk menghapus). */
+  setAvatar: (avatarUrl: string | null) => Promise<void>;
   logout: () => void;
 }
 
-export const useAuth = create<AuthState>((set) => ({
+export const useAuth = create<AuthState>((set, get) => ({
   token: null,
   user: null,
   error: null,
@@ -57,6 +59,16 @@ export const useAuth = create<AuthState>((set) => ({
     } catch (err) {
       set({ error: (err as Error).message, busy: false });
     }
+  },
+
+  setAvatar: async (avatarUrl) => {
+    const { token, user } = get();
+    if (!token || !user) return;
+
+    const updated = await api.put<AuthUser>('/auth/me', { avatarUrl });
+    const nextUser = { ...user, avatarUrl: updated.avatarUrl ?? null };
+    saveAuth({ token, user: nextUser });
+    set({ user: nextUser });
   },
 
   logout: () => {
