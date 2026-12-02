@@ -53,7 +53,12 @@ function Ticks({ status, isGroup }: { status: MessageStatus; isGroup?: boolean }
   return <span className="ticks" title="Terkirim">✓</span>;
 }
 
-export function ChatRoomScreen() {
+interface ChatRoomProps {
+  isMobile?: boolean;
+  onBack?: () => void;
+}
+
+export function ChatRoomScreen({ isMobile, onBack }: ChatRoomProps = {}) {
   const me = useAuth.getState().user;
   const {
     conversations,
@@ -172,6 +177,13 @@ export function ChatRoomScreen() {
   return (
     <section className="room">
       <header className="room-header">
+        {isMobile && onBack && (
+          <button className="icon-btn back-btn" onClick={onBack} title="Kembali" aria-label="Kembali">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M15 5l-7 7 7 7" />
+            </svg>
+          </button>
+        )}
         <Avatar
           name={conversation.displayName}
           size={40}
@@ -370,3 +382,4 @@ function renderMessages(
 
   return nodes;
 }
+

@@ -552,11 +552,109 @@ input, textarea { font-family: inherit; }
 
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
-/* ---------- Layar sempit ---------- */
+/* ============================================================
+   LAYAR SEMPIT (HP / tablet kecil)
+   Pola: satu layar penuh, bergantian antara daftar chat dan ruang chat
+   — sama seperti aplikasi chat di ponsel pada umumnya.
+   ============================================================ */
 @media (max-width: 780px) {
-  .app { flex-direction: column; }
-  .sidebar { width: 100%; min-width: 0; height: 42vh; border-right: 0; border-bottom: 1px solid var(--border); }
-  .main-pane { height: 58vh; }
-  .bubble { max-width: 88%; }
-  .local-video { width: 108px; height: 76px; }
+  html, body { overscroll-behavior-y: none; }
+  body { font-size: 15px; }
+
+  .app { position: relative; flex-direction: column; height: 100dvh; overflow: hidden; }
+
+  /* Kedua panel memenuhi layar; yang tidak aktif disembunyikan. */
+  .sidebar,
+  .main-pane {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    min-width: 0;
+    height: 100%;
+    border: 0;
+  }
+
+  .sidebar { z-index: 1; }
+  .main-pane { z-index: 2; }
+
+  /* Tanpa percakapan aktif -> tampilkan daftar. */
+  .app.is-mobile:not(:has(.room:not(.empty))) .main-pane { display: none; }
+  /* Dengan percakapan aktif -> sembunyikan daftar. */
+  .app.is-mobile:has(.room:not(.empty)) .sidebar { display: none; }
+
+  /* Layar panggilan (tab "Panggilan") juga memakai main-pane. */
+  .app.is-mobile .main-pane { display: flex; }
+
+  /* Header lebih ringkas, area sentuh lebih besar. */
+  .sidebar-header { padding: 10px 14px; }
+  .icon-btn { padding: 10px; min-width: 42px; min-height: 42px; }
+  .back-btn { margin-left: -6px; }
+
+  .room-header { padding: 8px 12px; gap: 8px; }
+  .room-header .avatar { width: 36px !important; height: 36px !important; }
+  .room-title strong { font-size: 14.5px; }
+
+  /* Pesan memakai lebar layar dengan sisa ruang yang nyaman. */
+  .messages { padding: 12px 12px 8px; }
+  .bubble { max-width: 86%; }
+  .bubble-image { max-height: 260px; }
+
+  /* Kotak tulis menempel di bawah, aman dari safe-area iPhone. */
+  .composer {
+    padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px));
+    gap: 6px;
+  }
+  .composer-input { font-size: 16px; /* mencegah zoom otomatis iOS */ min-height: 40px; }
+  .send-btn { width: 40px; height: 40px; }
+
+  /* Voice note: pemutar melebar penuh agar mudah ditekan. */
+  .vp { min-width: 0; width: 100%; max-width: none; }
+  .vp-play { width: 40px; height: 40px; }
+  .recorder { padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px)); }
+  .recorder-preview { min-width: 140px; }
+
+  /* Modal jadi lembar bawah (bottom sheet) — lebih nyaman di HP. */
+  .modal-backdrop { align-items: flex-end; padding: 0; }
+  .modal {
+    max-width: none;
+    width: 100%;
+    max-height: 88dvh;
+    border-radius: 20px 20px 0 0;
+    padding: 18px 16px calc(18px + env(safe-area-inset-bottom, 0px));
+    animation: sheet-up .24s ease;
+  }
+  @keyframes sheet-up { from { transform: translateY(24px); opacity: 0; } }
+
+  .auth-page { padding: 16px; align-items: center; }
+  .auth-card { max-width: 100%; border-radius: 16px; padding: 24px 20px; }
+  .auth-card input { font-size: 16px; } /* cegah zoom iOS */
+
+  /* Panggilan: video sendiri lebih kecil, tombol lebih besar. */
+  .local-video { width: 104px; height: 74px; top: 12px; right: 12px; }
+  .call-controls { bottom: calc(26px + env(safe-area-inset-bottom, 0px)); gap: 14px; }
+  .round-btn { width: 58px; height: 58px; }
+  .incoming-actions { gap: 54px; }
+  .group { padding-top: 56px; }
+  .group-grid { padding: 8px 10px 118px; gap: 6px; }
+  .group-grid.grid-2 { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
+  .group-grid.grid-4 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+  .group-tile { min-height: 104px; border-radius: 11px; }
+  .call-error { top: 62px; max-width: 94vw; font-size: 13px; }
+  .diagnostic { max-height: 26vh; }
+}
+
+/* HP sangat kecil */
+@media (max-width: 380px) {
+  .sidebar-header { padding: 8px 10px; gap: 8px; }
+  .room-header { padding: 6px 10px; }
+  .bubble { max-width: 90%; }
+  .incoming-actions { gap: 40px; }
+  .round-btn { width: 54px; height: 54px; font-size: 20px; }
+}
+
+/* Perangkat sentuh: hilangkan efek hover yang menempel */
+@media (hover: none) {
+  .conv-item:hover { background: transparent; }
+  .conv-item.active:hover { background: var(--panel-2); }
+  .icon-btn:hover:not(:disabled) { background: transparent; }
 }
